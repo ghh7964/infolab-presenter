@@ -56,15 +56,19 @@ const back = () => vids[1 - front];
 // 다음에 틀 영상을 뒤쪽 요소에 미리 불러 둔다
 function preload(url) { const v = back(); if (!v.src.endsWith(url)) { v.src = url; v.load(); } }
 
+// 링크로 열면 영상을 받는 동안 다음 걸음으로 넘어갈 수 있다. 그때 앞 재생 요청은 취소되는데(AbortError) 실패가 아니므로 알리지 않고,
+// 늦게 끝난 앞 요청이 화면을 바꾸지 않게 가장 최근 요청만 화면을 바꾼다
+let seq = 0;
 function show(url, loop) {
-  const v = back();
+  const v = back(), my = ++seq;
   if (!v.src.endsWith(url)) { v.src = url; v.load(); }
   v.loop = loop; v.currentTime = 0; v.muted = muted;
   v.play().then(() => {
+    if (my !== seq) return;
     const old = vids[front];
-    v.classList.add('on'); old.classList.remove('on'); old.pause();
-    front = 1 - front;
-  }).catch((e) => { $('err').hidden = false; $('err').textContent = `재생 실패: ${url} (${e.message})`; });
+    if (old !== v) { v.classList.add('on'); old.classList.remove('on'); old.pause(); front = 1 - front; }
+    $('err').hidden = true;
+  }).catch((e) => { if (e.name === 'AbortError' || my !== seq) return; $('err').hidden = false; $('err').textContent = `재생 실패: ${url} (${e.message})`; });
 }
 
 function playStep(k) {
